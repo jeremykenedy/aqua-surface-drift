@@ -84,6 +84,41 @@ public final class SettingsActivity extends Activity {
         new String[] {"close", "wide", "random"},
         new String[] {"Close surface", "Wide surface", "Random"},
         "wide");
+    addChoice(
+        content,
+        "Water depth",
+        "depth",
+        new String[] {"shallow", "medium", "deep"},
+        new String[] {"Shallow clear water", "Medium depth", "Deep water"},
+        "medium");
+    addChoice(
+        content,
+        "Wave height",
+        "wave_height",
+        new String[] {"low", "natural", "high"},
+        new String[] {"Low", "Natural", "High swell"},
+        "natural");
+    addChoice(
+        content,
+        "Sky reflection",
+        "reflection",
+        new String[] {"soft", "natural", "mirror"},
+        new String[] {"Soft", "Natural", "Mirror"},
+        "natural");
+    addChoice(
+        content,
+        "Underwater light",
+        "caustics",
+        new String[] {"off", "natural", "bright"},
+        new String[] {"Off", "Natural caustics", "Bright caustics"},
+        "natural");
+    addChoice(
+        content,
+        "Rendering",
+        "quality",
+        new String[] {"balanced", "detail", "smooth"},
+        new String[] {"Balanced 720p at 30 fps", "Detail 1080p at 30 fps", "Smooth 720p at 60 fps"},
+        "balanced");
     CheckBox showClock = new CheckBox(this);
     showClock.setText("Show clock");
     showClock.setTextSize(18);

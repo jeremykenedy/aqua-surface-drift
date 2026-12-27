@@ -25,3 +25,15 @@ All preferences remain on device. The provider does not make network requests. H
 ## Optional clock
 
 `show_clock` is an explicit boolean with default `false`, choices `true|false`, and `randomAllowed=false`. It enables a gently moving local-time overlay. Scene randomization preserves the chosen clock visibility.
+
+## Water rendering
+
+The surface uses a continuous OpenGL shader with water normals, reflected clouds, sunlight and refracted caustics. Lagoon and pool modes expose the seabed. Ocean mode has deeper absorption.
+
+| `depth` | `shallow`, `medium`, `deep` | `medium` | Water depth |
+| `wave_height` | `low`, `natural`, `high` | `natural` | Wave height |
+| `reflection` | `soft`, `natural`, `mirror` | `natural` | Sky reflection |
+| `caustics` | `off`, `natural`, `bright` | `natural` | Underwater light |
+| `quality` | `balanced`, `detail`, `smooth` | `balanced` | Rendering |
+
+These controls leave existing scene and clock preferences in place. Detail renders at up to 1080p and may be demanding on older hardware. Balanced renders at up to 720p. Native visual verification and current screenshots are required before publishing.

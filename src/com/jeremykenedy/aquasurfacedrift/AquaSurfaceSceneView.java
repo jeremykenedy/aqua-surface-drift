@@ -3,225 +3,222 @@ package com.jeremykenedy.aquasurfacedrift;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RadialGradient;
-import android.graphics.Shader;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.preference.PreferenceManager;
 import android.view.View;
+import android.widget.FrameLayout;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
 import java.util.Random;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
 
-final class AquaSurfaceSceneView extends View {
-  private static final long FRAME_DELAY_MS = 40L;
-  private static final int WAVE_ROWS = 19;
-  private static final int WAVE_POINTS = 37;
-  private static final int GLINT_ROWS = 17;
-  private static final int GLINT_COLUMNS = 39;
-
-  private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Path wavePath = new Path();
-  private final float[] glintSeeds = new float[GLINT_ROWS * GLINT_COLUMNS * 3];
-  private AquaSurfaceOptions options;
-  private LinearGradient waterGradient;
-  private RadialGradient sunlight;
-  private long startedAt;
-  private boolean running;
-  private final boolean showClock;
+final class AquaSurfaceSceneView extends FrameLayout {
+  private final GLSurfaceView surface;
+  private final Handler handler = new Handler(Looper.getMainLooper());
+  private final SharedPreferences prefs;
+  private final AquaSurfaceOptions options;
+  private final View clockView;
   private final ClockOverlay clock;
+  private final float depth, height, reflection, caustics;
+  private final int frameDelay;
+  private volatile long startedAt;
+  private boolean running;
+  private final Runnable frame =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (!running) return;
+          surface.requestRender();
+          if (clockView != null) clockView.invalidate();
+          handler.postDelayed(this, frameDelay);
+        }
+      };
 
   AquaSurfaceSceneView(Context context) {
     super(context);
+    prefs = PreferenceManager.getDefaultSharedPreferences(context);
+    options =
+        AquaSurfaceOptions.resolve(
+            prefs.getString("water", "ocean"),
+            prefs.getString("time", "day"),
+            prefs.getString("ripples", "natural"),
+            prefs.getString("speed", "natural"),
+            prefs.getString("shimmer", "soft"),
+            prefs.getString("view", "wide"),
+            prefs.getBoolean("randomize_all", false),
+            new Random());
+    depth =
+        choice(
+            "depth",
+            "medium",
+            new String[] {"shallow", "medium", "deep"},
+            new float[] {0, .42f, 1});
+    height =
+        choice(
+            "wave_height",
+            "natural",
+            new String[] {"low", "natural", "high"},
+            new float[] {.48f, 1, 1.75f});
+    reflection =
+        choice(
+            "reflection",
+            "natural",
+            new String[] {"soft", "natural", "mirror"},
+            new float[] {.45f, 1, 1.6f});
+    caustics =
+        choice(
+            "caustics",
+            "natural",
+            new String[] {"off", "natural", "bright"},
+            new float[] {0, 1, 1.75f});
+    String quality = prefs.getString("quality", "balanced");
+    frameDelay = "smooth".equals(quality) ? 16 : 33;
+    surface = new GLSurfaceView(context);
+    surface.setEGLContextClientVersion(2);
+    surface.setEGLConfigChooser(8, 8, 8, 0, 0, 0);
+    surface.setPreserveEGLContextOnPause(true);
+    surface.setRenderer(new WaterRenderer());
+    surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+    addView(surface, new LayoutParams(-1, -1));
     clock = new ClockOverlay(context);
-    showClock =
-        PreferenceManager.getDefaultSharedPreferences(context).getBoolean("show_clock", false);
-    setLayerType(View.LAYER_TYPE_HARDWARE, null);
-    loadOptions();
-    seedGlints();
+    if (prefs.getBoolean("show_clock", false)) {
+      clockView =
+          new View(context) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+              clock.draw(canvas, getWidth(), getHeight(), elapsed());
+            }
+          };
+      addView(clockView, new LayoutParams(-1, -1));
+    } else clockView = null;
   }
 
-  void start() {
-    if (!running) {
-      running = true;
-      startedAt = SystemClock.uptimeMillis();
-      postInvalidateOnAnimation();
-    }
-  }
-
-  void stop() {
-    running = false;
-    removeCallbacks(invalidator);
-  }
-
-  @Override
-  protected void onDraw(Canvas canvas) {
-    super.onDraw(canvas);
-    if (getWidth() <= 0 || getHeight() <= 0) return;
-    float time = (SystemClock.uptimeMillis() - startedAt) / 1000f * speedFactor();
-    drawWater(canvas, time);
-    if (running) {
-      drawWaves(canvas, time);
-      drawSunlight(canvas, time);
-      postDelayed(invalidator, FRAME_DELAY_MS);
-    }
-    if (showClock) clock.draw(canvas, getWidth(), getHeight(), time);
+  private float choice(String key, String fallback, String[] values, float[] numbers) {
+    String value = prefs.getString(key, fallback);
+    if (prefs.getBoolean("randomize_all", false))
+      return numbers[new Random().nextInt(numbers.length)];
+    for (int i = 0; i < values.length; i++) if (values[i].equals(value)) return numbers[i];
+    for (int i = 0; i < values.length; i++) if (values[i].equals(fallback)) return numbers[i];
+    return numbers[0];
   }
 
   @Override
   protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
     super.onSizeChanged(width, height, oldWidth, oldHeight);
-    int[] colors = waterColors();
-    waterGradient =
-        new LinearGradient(0, 0, 0, Math.max(height, 1), colors, null, Shader.TileMode.CLAMP);
-    int glint = glintColor();
-    sunlight =
-        new RadialGradient(
-            width * 0.62f,
-            height * 0.18f,
-            Math.max(width, height) * 0.75f,
-            new int[] {withAlpha(glint, options.time == 2 ? 18 : 74), withAlpha(glint, 0)},
-            null,
-            Shader.TileMode.CLAMP);
+    if (width <= 0 || height <= 0) return;
+    int target = "detail".equals(prefs.getString("quality", "balanced")) ? 1080 : 720;
+    int renderHeight = Math.min(height, target);
+    surface
+        .getHolder()
+        .setFixedSize(Math.round(width * (renderHeight / (float) height)), renderHeight);
   }
 
-  private final Runnable invalidator =
-      new Runnable() {
-        @Override
-        public void run() {
-          if (running) invalidate();
-        }
-      };
-
-  private void loadOptions() {
-    SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(getContext());
-    options =
-        AquaSurfaceOptions.resolve(
-            preferences.getString("water", "ocean"),
-            preferences.getString("time", "day"),
-            preferences.getString("ripples", "natural"),
-            preferences.getString("speed", "natural"),
-            preferences.getString("shimmer", "soft"),
-            preferences.getString("view", "wide"),
-            preferences.getBoolean("randomize_all", false),
-            new Random(System.currentTimeMillis()));
+  void start() {
+    if (running) return;
+    startedAt = SystemClock.uptimeMillis();
+    running = true;
+    surface.onResume();
+    handler.post(frame);
   }
 
-  private void seedGlints() {
-    Random random = new Random(0xA91A5L);
-    for (int index = 0; index < glintSeeds.length; index++) {
-      glintSeeds[index] = random.nextFloat();
+  void stop() {
+    if (!running) return;
+    running = false;
+    handler.removeCallbacks(frame);
+    surface.onPause();
+  }
+
+  private float elapsed() {
+    return (SystemClock.uptimeMillis() - startedAt) / 1000f;
+  }
+
+  private final class WaterRenderer implements GLSurfaceView.Renderer {
+    private final FloatBuffer vertices =
+        ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private int program, position;
+    private float aspect;
+
+    WaterRenderer() {
+      vertices.put(new float[] {-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
     }
-  }
 
-  private void drawWater(Canvas canvas, float time) {
-    paint.setShader(waterGradient);
-    canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
-    paint.setShader(sunlight);
-    float drift = (float) Math.sin(time * 0.09f) * getWidth() * 0.11f;
-    canvas.save();
-    canvas.translate(drift, 0);
-    canvas.drawRect(-drift, 0, getWidth() - drift, getHeight(), paint);
-    canvas.restore();
-    paint.setShader(null);
-  }
-
-  private void drawWaves(Canvas canvas, float time) {
-    paint.setStyle(Paint.Style.STROKE);
-    paint.setStrokeCap(Paint.Cap.ROUND);
-    float baseWidth = Math.max(1.5f, getHeight() * 0.0018f);
-    float amplitude = getHeight() * (options.view == 0 ? 0.012f : 0.018f);
-    int waveColor = waveColor();
-    for (int row = 0; row < WAVE_ROWS; row++) {
-      float rowFraction = row / (float) (WAVE_ROWS - 1);
-      float y = getHeight() * (0.035f + rowFraction * rowFraction * 0.95f);
-      float perspective = WaterSurfaceMath.perspective(rowFraction, options.view);
-      wavePath.reset();
-      for (int point = 0; point < WAVE_POINTS; point++) {
-        float xFraction = point / (float) (WAVE_POINTS - 1);
-        float wave = WaterSurfaceMath.wave(xFraction, rowFraction, time, options.ripples);
-        float px = getWidth() * xFraction;
-        float py = y + wave * amplitude * perspective;
-        if (point == 0 || point % 9 == 0) wavePath.moveTo(px, py);
-        else wavePath.lineTo(px, py);
+    @Override
+    public void onSurfaceCreated(GL10 gl, EGLConfig config) {
+      String fragment;
+      try (InputStream in = getResources().openRawResource(R.raw.water)) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] block = new byte[4096];
+        int count;
+        while ((count = in.read(block)) != -1) bytes.write(block, 0, count);
+        fragment = bytes.toString("UTF-8");
+      } catch (java.io.IOException error) {
+        throw new IllegalStateException("Cannot load water shader", error);
       }
-      int alpha = (int) (24 + rowFraction * 38 + options.time * 4);
-      paint.setStrokeWidth(baseWidth * (0.44f + rowFraction * 0.76f));
-      paint.setColor(withAlpha(waveColor, alpha));
-      canvas.drawPath(wavePath, paint);
+      program = GLES20.glCreateProgram();
+      int vertex =
+          compile(
+              GLES20.GL_VERTEX_SHADER,
+              "attribute vec2 aPosition;varying vec2 vUv;void main(){vUv=aPosition*.5+.5;gl_Position=vec4(aPosition,0.,1.);}");
+      int pixel = compile(GLES20.GL_FRAGMENT_SHADER, fragment);
+      GLES20.glAttachShader(program, vertex);
+      GLES20.glAttachShader(program, pixel);
+      GLES20.glLinkProgram(program);
+      int[] status = new int[1];
+      GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0);
+      if (status[0] == 0) throw new IllegalStateException(GLES20.glGetProgramInfoLog(program));
+      GLES20.glDeleteShader(vertex);
+      GLES20.glDeleteShader(pixel);
+      position = GLES20.glGetAttribLocation(program, "aPosition");
+      GLES20.glDisable(GLES20.GL_DEPTH_TEST);
     }
-    paint.setStyle(Paint.Style.FILL);
-  }
 
-  private void drawSunlight(Canvas canvas, float time) {
-    if (options.shimmer == 0) return;
-    paint.setStyle(Paint.Style.STROKE);
-    paint.setStrokeCap(Paint.Cap.ROUND);
-    float cellWidth = getWidth() / (float) GLINT_COLUMNS;
-    float cellHeight = getHeight() / (float) GLINT_ROWS;
-    int color = glintColor();
-    for (int row = 0; row < GLINT_ROWS; row++) {
-      float yFraction = (row + 0.5f) / GLINT_ROWS;
-      for (int column = 0; column < GLINT_COLUMNS; column++) {
-        int seedIndex = (row * GLINT_COLUMNS + column) * 3;
-        float xFraction = (column + glintSeeds[seedIndex]) / GLINT_COLUMNS;
-        float localY = (row + glintSeeds[seedIndex + 1]) / GLINT_ROWS;
-        float localTime = time + glintSeeds[seedIndex + 2] * 13f;
-        float shimmer = WaterSurfaceMath.shimmer(xFraction, localY, localTime, options.shimmer);
-        if (shimmer < 0.12f) continue;
-        float perspective = WaterSurfaceMath.perspective(localY, options.view);
-        float x = getWidth() * xFraction;
-        float y = getHeight() * localY;
-        float waveHeight = getHeight() * (options.view == 0 ? 0.012f : 0.018f);
-        float length = cellWidth * (0.34f + shimmer * 0.92f);
-        float leftFraction = Math.max(0f, xFraction - length / getWidth() * 0.5f);
-        float rightFraction = Math.min(1f, xFraction + length / getWidth() * 0.5f);
-        float leftWave = WaterSurfaceMath.wave(leftFraction, localY, localTime, options.ripples);
-        float rightWave = WaterSurfaceMath.wave(rightFraction, localY, localTime, options.ripples);
-        float nightScale = options.time == 2 ? 0.58f : 1f;
-        paint.setColor(withAlpha(color, (int) ((68f + shimmer * 176f) * nightScale)));
-        paint.setStrokeWidth(Math.max(1.5f, cellHeight * (0.022f + shimmer * 0.032f)));
-        canvas.drawLine(
-            getWidth() * leftFraction,
-            y + leftWave * waveHeight * perspective,
-            getWidth() * rightFraction,
-            y + rightWave * waveHeight * perspective,
-            paint);
-      }
+    @Override
+    public void onSurfaceChanged(GL10 gl, int width, int height) {
+      GLES20.glViewport(0, 0, width, height);
+      aspect = width / (float) Math.max(1, height);
     }
-    paint.setStyle(Paint.Style.FILL);
-  }
 
-  private int[] waterColors() {
-    if (options.time == 2) return new int[] {0xff16435a, 0xff0a293c, 0xff061724};
-    if (options.time == 1) {
-      if (options.water == 1) return new int[] {0xffd58c82, 0xff47768b, 0xff173b55};
-      return new int[] {0xffb8797c, 0xff3d6881, 0xff142e46};
+    @Override
+    public void onDrawFrame(GL10 gl) {
+      GLES20.glUseProgram(program);
+      vertices.position(0);
+      GLES20.glEnableVertexAttribArray(position);
+      GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, vertices);
+      uniform("uTime", elapsed() * (options.speed == 0 ? .48f : options.speed == 2 ? 1.72f : 1));
+      uniform("uAspect", aspect);
+      uniform("uWater", options.water);
+      uniform("uLight", options.time);
+      uniform("uRipples", options.ripples);
+      uniform("uShimmer", options.shimmer == 0 ? 0 : options.shimmer == 2 ? 1.3f : .65f);
+      uniform("uClose", options.view == 0 ? 1 : 0);
+      uniform("uDepth", depth);
+      uniform("uHeight", height);
+      uniform("uReflection", reflection);
+      uniform("uCaustics", caustics);
+      GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+      GLES20.glDisableVertexAttribArray(position);
     }
-    if (options.water == 1) return new int[] {0xff71e6ce, 0xff149c98, 0xff075568};
-    if (options.water == 2) return new int[] {0xff80def0, 0xff2098c4, 0xff075075};
-    return new int[] {0xff3eb7c4, 0xff117c92, 0xff07394f};
+
+    private void uniform(String key, float value) {
+      GLES20.glUniform1f(GLES20.glGetUniformLocation(program, key), value);
+    }
   }
 
-  private int waveColor() {
-    if (options.time == 2) return 0xff80cde0;
-    if (options.time == 1) return 0xffffc9aa;
-    return options.water == 1 ? 0xff9af4d7 : 0xffa7e6f3;
-  }
-
-  private int glintColor() {
-    if (options.time == 2) return 0xffb0eaff;
-    if (options.time == 1) return 0xffffd5af;
-    return options.water == 1 ? 0xffe3fff1 : 0xfff5ffff;
-  }
-
-  private float speedFactor() {
-    if (options.speed == 0) return 0.48f;
-    if (options.speed == 2) return 1.72f;
-    return 1f;
-  }
-
-  private static int withAlpha(int color, int alpha) {
-    return (color & 0x00ffffff) | (Math.max(0, Math.min(255, alpha)) << 24);
+  private static int compile(int type, String text) {
+    int shader = GLES20.glCreateShader(type);
+    GLES20.glShaderSource(shader, text);
+    GLES20.glCompileShader(shader);
+    int[] result = new int[1];
+    GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, result, 0);
+    if (result[0] == 0) throw new IllegalStateException(GLES20.glGetShaderInfoLog(shader));
+    return shader;
   }
 }

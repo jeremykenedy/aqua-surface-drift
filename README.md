@@ -42,7 +42,7 @@
 
 ## Overview
 
-Aqua Surface Drift renders a continuously shifting, close-up water surface with rolling ripples and optional sunlight glints. The scene is drawn locally with Android Canvas and includes no words, logos, or watermarked media.
+Aqua Surface Drift renders a continuously shifting, close-up water surface with rolling ripples and optional sunlight glints. The scene is shaded locally with OpenGL ES 2.0 and includes no words, logos, or watermarked media.
 
 ## Privacy
 
@@ -50,21 +50,20 @@ The app has no ads, analytics, tracking, telemetry, crash reporting, or runtime 
 
 ## Features
 
-- Continuous animated water motion with ocean, lagoon, and pool color environments.
-- Daylight, dusk, and night lighting choices.
-- Calm, natural, or lively ripples, with adjustable motion speed and close or wide framing.
-- Optional soft or bright surface shimmer; each setting can be randomized independently or together.
-- Remote-friendly settings, full-screen preview, and a documented local settings-provider contract.
-- Android DreamService and a standalone checksum-verifying ADB installer.
-- No downloaded media, runtime network connections, ads, analytics, reporting, or tracking.
-
-The Android view draws at the display size supplied by the system. It does not request or force a 3840x2160 rendering buffer. Native 4K behavior depends on the device and firmware and has not been verified on a physical 4K TV.
+| Feature | What it does | Guide |
+| --- | --- | --- |
+| Moving water | Reflected clouds and light move over a refractive wave surface. | [Rendering](docs/ARCHITECTURE.md) |
+| Environments | Ocean, lagoon and pool with daylight, dusk or night. | [Configuration](docs/CONFIGURATION.md) |
+| Water controls | Choose wave height, depth, caustics, reflection and motion. | [Options](docs/CONFIGURATION.md#water-rendering) |
+| Performance | Choose 720p or 1080p rendering and 30 or 60 fps scheduling. | [Rendering options](docs/CONFIGURATION.md#water-rendering) |
+| Local clock | Optional moving clock with local time. | [Clock](docs/CONFIGURATION.md#optional-clock) |
+| Local settings | Remote controls, full screen preview and settings provider. | [Integration](docs/CONFIGURATION.md#settings-provider) |
 
 ## Device verification
 
 | Platform | Device and OS | Result |
 | --- | --- | --- |
-| Android TV emulator | `sdk_google_atv64_arm64`, Android 12/API 31, 1920x1080 | APK installation, settings UI, preview animation, and screenshot were checked. The emulator did not expose a system Dream picker, so idle activation was not verified. |
+| Android TV emulator | Google TV, Android API 34, 1920x1080 | Version 1.2.0 installed. Settings and preview were captured, with two frames showing continuous water movement. Physical performance and idle activation remain unverified. |
 | Physical Fire TV | Not tested | We are looking for a Fire TV owner to test installation, screensaver selection and activation, remote settings, and wake/resume. Please report device model, Fire OS/API, resolution, tested behavior, and results in the [issue tracker](https://github.com/jeremykenedy/aqua-surface-drift/issues). |
 | Physical Google TV | Not tested | We are looking for a Google TV owner to test installation, system selection and activation, remote settings, and wake/resume. Please report device model, OS/API, resolution, tested behavior, and results in the [issue tracker](https://github.com/jeremykenedy/aqua-surface-drift/issues). |
 
@@ -116,11 +115,11 @@ Open Aqua Surface Drift from the TV launcher and use the remote. Values are stor
 
 ## Screenshots
 
-These screenshots were captured from the running app on the Android TV emulator. The preview was left animating for 45 seconds before capture. The settings screenshot is separate from the scene.
+Version 1.2.0 captured on the Google TV API 34 emulator. The two water captures show different points in the continuous animation.
 
-<p align="center"><img src="docs/screenshots/aqua-surface-drift-preview.png" alt="Animated turquoise water surface with flowing ripples and sunlight shimmer" width="800"></p>
-
-<p align="center"><img src="docs/screenshots/aqua-surface-drift-settings.png" alt="Aqua Surface Drift remote-friendly water and lighting options" width="800"></p>
+<table>
+<tr><td><img src="art/screenshots/water-preview-1.2.0-api34.png" alt="Refractive water with moving caustics and reflected light"></td><td><img src="art/screenshots/water-motion-1.2.0-api34.png" alt="Water caustics and reflections moved in the later frame"></td><td><img src="art/screenshots/water-settings-1.2.0-api34.png" alt="Aqua Surface Drift water and rendering options"></td></tr>
+</table>
 
 ## Building and testing
 
@@ -152,7 +151,7 @@ CI enforces 100% line and branch coverage for the scene-option resolver, water-m
 
 ## Release notes
 
-See [CHANGELOG](CHANGELOG.md) and the [latest release](https://github.com/jeremykenedy/aqua-surface-drift/releases/latest) for version details and upgrade instructions.
+Read the [1.2.0 upgrade guide](docs/releases/v1.2.0.md). See [CHANGELOG](CHANGELOG.md) and the [latest release](https://github.com/jeremykenedy/aqua-surface-drift/releases/latest) for version details and upgrade instructions.
 
 Show some love by starring this repository on GitHub. The badge links to the repository; visitors must click GitHub's Star control while signed in.
 

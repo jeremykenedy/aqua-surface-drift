@@ -85,6 +85,24 @@ public final class SettingsProvider extends ContentProvider {
           false
         });
     cursor.addRow(
+        new Object[] {"depth", "Water depth", "choice", "medium", "shallow|medium|deep", false});
+    cursor.addRow(
+        new Object[] {
+          "wave_height", "Wave height", "choice", "natural", "low|natural|high", false
+        });
+    cursor.addRow(
+        new Object[] {
+          "reflection", "Sky reflection", "choice", "natural", "soft|natural|mirror", false
+        });
+    cursor.addRow(
+        new Object[] {
+          "caustics", "Underwater light", "choice", "natural", "off|natural|bright", false
+        });
+    cursor.addRow(
+        new Object[] {
+          "quality", "Rendering", "choice", "balanced", "balanced|detail|smooth", false
+        });
+    cursor.addRow(
         new Object[] {"show_clock", "Show clock", "boolean", "false", "true|false", false});
     return cursor;
   }
@@ -102,6 +120,11 @@ public final class SettingsProvider extends ContentProvider {
         new Object[] {
           "randomize_all", Boolean.toString(preferences.getBoolean("randomize_all", false))
         });
+    cursor.addRow(new Object[] {"depth", preferences.getString("depth", "medium")});
+    cursor.addRow(new Object[] {"wave_height", preferences.getString("wave_height", "natural")});
+    cursor.addRow(new Object[] {"reflection", preferences.getString("reflection", "natural")});
+    cursor.addRow(new Object[] {"caustics", preferences.getString("caustics", "natural")});
+    cursor.addRow(new Object[] {"quality", preferences.getString("quality", "balanced")});
     cursor.addRow(
         new Object[] {"show_clock", Boolean.toString(preferences.getBoolean("show_clock", false))});
     return cursor;

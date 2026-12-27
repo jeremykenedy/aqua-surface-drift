@@ -11,6 +11,11 @@ public final class SettingsValues {
     if ("speed".equals(key)) return oneOf(value, "slow", "natural", "quick", "random");
     if ("shimmer".equals(key)) return oneOf(value, "off", "soft", "bright", "random");
     if ("view".equals(key)) return oneOf(value, "close", "wide", "random");
+    if ("depth".equals(key)) return oneOf(value, "shallow", "medium", "deep");
+    if ("wave_height".equals(key)) return oneOf(value, "low", "natural", "high");
+    if ("reflection".equals(key)) return oneOf(value, "soft", "natural", "mirror");
+    if ("caustics".equals(key)) return oneOf(value, "off", "natural", "bright");
+    if ("quality".equals(key)) return oneOf(value, "balanced", "detail", "smooth");
     if ("show_clock".equals(key)) return oneOf(value, "true", "false");
     if ("randomize_all".equals(key)) return oneOf(value, "true", "false");
     return false;

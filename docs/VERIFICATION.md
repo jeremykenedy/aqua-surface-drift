@@ -23,3 +23,7 @@ The emulator's screensaver component, enabled state, and screen-off timeout were
 An isolated Android TV emulator fixture compiled the production scene and provider classes from this change. The combined five-app run passed 123 actual Canvas/provider assertions. It checked the existing appearance default (OFF), explicit ON/OFF under scene randomization, portable boolean storage and schema, and invalid-write retention. OFF produced zero time/date/seconds text draws while the scene remained drawn.
 
 This isolated regression does not establish production DreamService binding, physical-TV performance or acceptance of the existing artwork. Signed release and both-TV installation gates remain pending.
+
+## 1.2.0
+
+The signed APK installed on a Google TV API 34 emulator. Settings and two preview frames were captured. Water caustics and reflections changed between frames. This verifies native shader compilation and visible motion. Physical Fire TV performance, sleep activation and wake behavior remain pending. See the current [screenshots](../README.md#screenshots).

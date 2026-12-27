@@ -93,6 +93,21 @@ public final class AquaSurfaceOptionsTest {
             "provider accepts listed choice");
       }
     }
+    for (String value : new String[] {"shallow", "medium", "deep"})
+      check(SettingsValues.isSupported("depth", value), "Accept depth option");
+    check(!SettingsValues.isSupported("depth", "invalid"), "Reject invalid depth");
+    for (String value : new String[] {"low", "natural", "high"})
+      check(SettingsValues.isSupported("wave_height", value), "Accept wave_height option");
+    check(!SettingsValues.isSupported("wave_height", "invalid"), "Reject invalid wave_height");
+    for (String value : new String[] {"soft", "natural", "mirror"})
+      check(SettingsValues.isSupported("reflection", value), "Accept reflection option");
+    check(!SettingsValues.isSupported("reflection", "invalid"), "Reject invalid reflection");
+    for (String value : new String[] {"off", "natural", "bright"})
+      check(SettingsValues.isSupported("caustics", value), "Accept caustics option");
+    check(!SettingsValues.isSupported("caustics", "invalid"), "Reject invalid caustics");
+    for (String value : new String[] {"balanced", "detail", "smooth"})
+      check(SettingsValues.isSupported("quality", value), "Accept quality option");
+    check(!SettingsValues.isSupported("quality", "invalid"), "Reject invalid quality");
     check(!SettingsValues.isSupported("water", "river"), "unknown water rejected");
     check(!SettingsValues.isSupported("time", "sunset"), "unknown light rejected");
     check(!SettingsValues.isSupported("ripples", "storm"), "unknown ripple setting rejected");
